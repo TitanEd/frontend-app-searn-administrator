@@ -76,6 +76,11 @@ const aiTrainingMessages = defineMessages({
     defaultMessage: 'Unsupported file type. Use PDF, DOCX, XLSX, CSV or TXT.',
     description: 'Validation when file type is not allowed',
   },
+  uploadConfigLoadError: {
+    id: 'app.aiTraining.api.uploadConfigLoadError',
+    defaultMessage: 'Unable to load upload limits.',
+    description: 'Fallback when the upload limits request fails (defaults are used)',
+  },
   invalidSourceUrl: {
     id: 'app.aiTraining.api.invalidSourceUrl',
     defaultMessage: 'Enter a valid http or https URL.',

@@ -4,6 +4,7 @@ import {
   faCloudUploadAlt,
   faFileAlt,
   faListUl,
+  faSpinner,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useMemo, useState } from 'react';
@@ -18,6 +19,7 @@ import useImportHistory from '../../hooks/aiTraining/useImportHistory';
 import { ADMIN_PATHS } from '../../utils/adminPaths';
 import { hasDisplayValue } from '../../utils/hasDisplayValue';
 import { buildPaginationShowingParams } from '../../utils/paginationUtils';
+import formatDuration from './formatDuration';
 import messages from './messages';
 import './UploadTrainingWithAi.scss';
 
@@ -52,6 +54,10 @@ const UploadTrainingHistory = () => {
   const goToReview = (jobId) => {
     if (!hasDisplayValue(jobId)) { return; }
     navigate(ADMIN_PATHS.uploadTrainingWithAiJob(jobId));
+  };
+  const goToProgress = (jobId) => {
+    if (!hasDisplayValue(jobId)) { return; }
+    navigate(ADMIN_PATHS.uploadTrainingWithAiNewJob(jobId));
   };
 
   const handlePageChange = (nextPage) => {
@@ -124,18 +130,44 @@ const UploadTrainingHistory = () => {
     {
       key: 'actions',
       header: formatMessage(messages.columnActions),
-      renderCell: (row) => (
-        row.status === 'completed' ? (
-          <button
-            type="button"
-            className="upload-training-ai-page__ghost-btn"
-            onClick={() => goToReview(row.job_id)}
-          >
-            <FontAwesomeIcon icon={faListUl} aria-hidden />
-            <span>{formatMessage(messages.reviewTrainings)}</span>
-          </button>
-        ) : null
-      ),
+      renderCell: (row) => {
+        if (row.status === 'completed') {
+          return (
+            <button
+              type="button"
+              className="upload-training-ai-page__ghost-btn"
+              onClick={() => goToReview(row.job_id)}
+            >
+              <FontAwesomeIcon icon={faListUl} aria-hidden />
+              <span>{formatMessage(messages.reviewTrainings)}</span>
+            </button>
+          );
+        }
+        if (row.status === 'processing') {
+          const progress = Number(row.progress ?? 0);
+          return (
+            <div className="upload-training-ai-page__processing">
+              <button
+                type="button"
+                className="upload-training-ai-page__ghost-btn"
+                onClick={() => goToProgress(row.job_id)}
+              >
+                <FontAwesomeIcon icon={faSpinner} spin aria-hidden />
+                <span>{formatMessage(messages.viewProgress)}</span>
+              </button>
+              <span className="upload-training-ai-page__processing-meta">
+                {row.estimated_seconds_remaining != null
+                  ? formatMessage(messages.historyProcessingEta, {
+                    progress,
+                    duration: formatDuration(formatMessage, row.estimated_seconds_remaining),
+                  })
+                  : formatMessage(messages.historyProcessingProgress, { progress })}
+              </span>
+            </div>
+          );
+        }
+        return null;
+      },
     },
   ], [formatMessage]);
 

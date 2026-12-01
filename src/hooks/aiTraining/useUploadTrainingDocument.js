@@ -11,11 +11,11 @@ const useUploadTrainingDocument = () => {
 
   const mutation = useMutation({
     mutationFn: async ({
-      file, fileName, sourceUrl, onProgress,
+      files, fileName, sourceUrl, onProgress,
     }) => {
       const result = await uploadTrainingDocument({
         formatMessage,
-        file,
+        files,
         fileName,
         sourceUrl,
         onProgress,

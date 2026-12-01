@@ -172,12 +172,72 @@ export const formatUploadedAt = (iso) => {
   }
 };
 
+/** Upload limits used until GET /api/v1/ai-training/upload-config/ answers (server re-validates). */
+export const DEFAULT_UPLOAD_CONFIG = Object.freeze({
+  allowedExtensions: ['pdf', 'docx', 'xlsx', 'csv', 'txt'],
+  maxFiles: 5,
+  maxTotalBytes: 15 * 1024 * 1024,
+  maxFileBytes: 15 * 1024 * 1024,
+  crawlMaxPages: 10,
+});
+
+const fileExtension = (name) => {
+  const base = String(name || '');
+  return base.includes('.') ? base.split('.').pop().toLowerCase() : '';
+};
+
+/**
+ * Merge newly picked files into the current selection and report every rule they break.
+ * Returns { files, errors } where errors are { code, name?, ... } objects (rendered by the page).
+ */
+export const mergeUploadSelection = (current, incoming, config = DEFAULT_UPLOAD_CONFIG) => {
+  const files = [...current];
+  const errors = [];
+  Array.from(incoming || []).forEach((file) => {
+    const ext = fileExtension(file.name);
+    const duplicate = files.some(
+      (item) => item.name.toLowerCase() === String(file.name).toLowerCase(),
+    );
+    if (duplicate) {
+      errors.push({ code: 'duplicate', name: file.name });
+    } else if (!config.allowedExtensions.includes(ext)) {
+      errors.push({ code: 'type', name: file.name });
+    } else if (!file.size) {
+      errors.push({ code: 'empty', name: file.name });
+    } else if (file.size > config.maxFileBytes) {
+      errors.push({ code: 'fileSize', name: file.name });
+    } else if (files.length >= config.maxFiles) {
+      errors.push({ code: 'count', name: file.name });
+    } else if (files.reduce((sum, item) => sum + item.size, 0) + file.size > config.maxTotalBytes) {
+      errors.push({ code: 'totalSize', name: file.name });
+    } else {
+      files.push(file);
+    }
+  });
+  return { files, errors };
+};
+
+/**
+ * Seconds -> rounded human duration parts for i18n: { minutes } (>= 1) or { seconds } (< 60).
+ */
+export const durationParts = (totalSeconds) => {
+  const seconds = Math.max(0, Math.round(Number(totalSeconds) || 0));
+  if (seconds < 60) {
+    return { unit: 'seconds', value: Math.max(5, Math.ceil(seconds / 5) * 5) };
+  }
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 60) {
+    return { unit: 'minutes', value: minutes };
+  }
+  return { unit: 'hours', value: Math.floor(minutes / 60), minutes: minutes % 60 };
+};
+
 export const formatFileSize = (bytes) => {
   if (bytes == null || Number.isNaN(bytes)) {
     return '';
   }
   return bytes >= 1048576
-    ? `${(bytes / 1048576).toFixed(1)} MB`
+    ? `${(bytes / 1048576).toFixed(1).replace(/\.0$/, '')} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 };
 

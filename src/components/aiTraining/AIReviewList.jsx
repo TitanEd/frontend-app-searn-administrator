@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { EmptyState } from '../emptyState';
 import { optionDisplayLabel, optionSubmitValue } from '../../api/aiTraining/aiTrainingUtils';
+import { mappingOptionKey } from '../../hooks/aiTraining/useMappingToggle';
 import { hasDisplayValue } from '../../utils/hasDisplayValue';
 import messages from '../../pages/uploadTrainingWithAi/messages';
 import './AIReviewList.scss';
@@ -24,7 +25,7 @@ const INLINE_FIELDS = [
   { key: 'domain', labelKey: 'fieldDomain', infoKey: 'fieldInfoDomain' },
   { key: 'sub_domain', labelKey: 'fieldSubDomain', infoKey: 'fieldInfoSubDomain' },
   { key: 'approach', labelKey: 'fieldApproach', infoKey: 'fieldInfoApproach' },
-  { key: 'product_type', labelKey: 'fieldProductType', infoKey: 'fieldInfoProductType' },
+  { key: 'product_types', labelKey: 'fieldProductType', infoKey: 'fieldInfoProductType' },
   { key: 'duration', labelKey: 'fieldDuration', infoKey: 'fieldInfoDuration' },
   { key: 'cost', labelKey: 'fieldCost', infoKey: 'fieldInfoCost' },
 ];
@@ -92,11 +93,8 @@ const FieldLabel = ({ label, info }) => (
 );
 
 const isSelectedOption = (option, selected = []) => {
-  const needle = optionSubmitValue(option);
-  if (!hasDisplayValue(needle)) {
-    return false;
-  }
-  return selected.some((value) => optionSubmitValue(value) === needle);
+  const needle = mappingOptionKey(option);
+  return selected.some((value) => mappingOptionKey(value) === needle);
 };
 
 const SuggestionChips = ({
@@ -114,7 +112,8 @@ const SuggestionChips = ({
           if (!hasDisplayValue(name) && !hasDisplayValue(value)) {
             return null;
           }
-          const score = typeof item === 'object' ? Number(item.score) : null;
+          const rawScore = typeof item === 'object' && item ? (item.score ?? item.percent) : null;
+          const score = rawScore == null || rawScore === '' ? NaN : Number(rawScore);
           const hasScore = Number.isFinite(score);
           const isOn = isSelectedOption(item, selected);
           let scoreClass = 'is-low';
@@ -125,18 +124,23 @@ const SuggestionChips = ({
           }
           return (
             <button
-              key={value || name}
+              key={mappingOptionKey(item)}
               type="button"
+              role="checkbox"
+              aria-checked={isOn}
               className={`ai-review-list__chip ${isOn ? 'is-on' : ''}`}
               disabled={disabled}
-              onClick={() => onToggle(value || name)}
+              onClick={() => onToggle(item)}
             >
               <span className={`ai-review-list__chip-box ${isOn ? 'is-on' : ''}`}>
                 {isOn && <FontAwesomeIcon icon={faCheck} aria-hidden />}
               </span>
               <span className="ai-review-list__chip-name">{name || value}</span>
               {hasScore && (
-                <span className={`ai-review-list__chip-score ${scoreClass}`}>
+                <span
+                  className={`ai-review-list__chip-score ${scoreClass}`}
+                  title={formatMessage(messages.chipScoreTitle, { score: Math.round(score) })}
+                >
                   {formatMessage(messages.chipScore, { score: Math.round(score) })}
                 </span>
               )}
@@ -268,7 +272,7 @@ const AIReviewList = ({
                       : (training.competencies || [])}
                     selected={training.competencies || []}
                     disabled={training.created || busy}
-                    onToggle={(name) => onToggleMapping(training, 'competencies', name)}
+                    onToggle={(option) => onToggleMapping(training, 'competencies', option)}
                   />
                   <SuggestionChips
                     label={formatMessage(messages.activitiesLabel)}
@@ -277,7 +281,7 @@ const AIReviewList = ({
                       : (training.activities || [])}
                     selected={training.activities || []}
                     disabled={training.created || busy}
-                    onToggle={(name) => onToggleMapping(training, 'activities', name)}
+                    onToggle={(option) => onToggleMapping(training, 'activities', option)}
                   />
                 </>
               )}

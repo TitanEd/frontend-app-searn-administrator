@@ -23,7 +23,7 @@
         "accessRoles": true,
         "accessSettings": true,
         "accessReports": true,
-        "accessUploadTrainingWithAi": true
+        "accessUploadTrainingWithAi": false
       },
       "componentAccess": {
         "dashboard": {

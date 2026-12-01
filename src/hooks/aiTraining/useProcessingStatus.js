@@ -12,7 +12,7 @@ export const processingStatusQueryKey = (jobId) => ['aiTraining', 'status', jobI
 const useProcessingStatus = ({
   jobId,
   enabled = true,
-  refetchInterval = 2500,
+  refetchInterval = 4000,
 } = {}) => {
   const { formatMessage } = useIntl();
 

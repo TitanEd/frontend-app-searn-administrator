@@ -42,6 +42,7 @@ const HISTORY_FIELD_MESSAGES = {
   activities: messages.drawerActivities,
   nra_objectives: messages.drawerNraObjectives,
   product_type: messages.drawerProductType,
+  product_types: messages.drawerProductType,
   registration_by: messages.drawerRegistrationBy,
   registration_value: messages.drawerRegistrationValue,
   status: messages.createdBadge,
@@ -110,6 +111,12 @@ const ExtractedTrainingDrawer = ({
     setDraft({
       ...training,
       product_type: training.product_type || '',
+      product_types: (() => {
+        if (Array.isArray(training.product_types) && training.product_types.length) {
+          return [...training.product_types];
+        }
+        return hasDisplayValue(optionSubmitValue(training.product_type)) ? [training.product_type] : [];
+      })(),
       registration_by: registrationBy === REGISTRATION_EMAIL
         ? REGISTRATION_EMAIL
         : REGISTRATION_URL,
@@ -164,8 +171,8 @@ const ExtractedTrainingDrawer = ({
     [catalogFormOptions.outcomeOptions, draft?.outcome],
   );
   const productTypeOptions = useMemo(
-    () => mergeSelectOptions(catalogFormOptions.productTypeOptions, draft?.product_type),
-    [catalogFormOptions.productTypeOptions, draft?.product_type],
+    () => mergeSelectOptions(catalogFormOptions.productTypeOptions, draft?.product_types),
+    [catalogFormOptions.productTypeOptions, draft?.product_types],
   );
 
   if (!open || !training || !draft) {
@@ -182,7 +189,7 @@ const ExtractedTrainingDrawer = ({
   const selectedApproach = matchAiTrainingOptionValue(approachOptions, draft.approach);
   const selectedEvaluation = matchAiTrainingOptionValue(evaluationOptions, draft.evaluation);
   const selectedOutcome = matchAiTrainingOptionValue(outcomeOptions, draft.outcome);
-  const selectedProductType = matchAiTrainingOptionValue(productTypeOptions, draft.product_type);
+  const selectedProductTypes = matchAiTrainingOptionValues(productTypeOptions, draft.product_types);
   const selectedNraObjectives = matchAiTrainingOptionValues(nraObjectiveOptions, draft.nra_objectives);
   const selectedCompetencies = matchAiTrainingOptionValues(competencyOptions, draft.competencies);
   const selectedActivities = matchAiTrainingOptionValues(activityOptions, draft.activities);
@@ -202,7 +209,7 @@ const ExtractedTrainingDrawer = ({
         approach: selectedApproach,
         evaluation: selectedEvaluation,
         outcome: selectedOutcome,
-        product_type: selectedProductType,
+        product_types: selectedProductTypes,
         registration_by: draft.registration_by,
         registration_value: draft.registration_value,
         nra_objectives: selectedNraObjectives,
@@ -430,7 +437,6 @@ const ExtractedTrainingDrawer = ({
               ['approach', messages.drawerApproach, approachOptions, selectedApproach],
               ['evaluation', messages.drawerEvaluation, evaluationOptions, selectedEvaluation],
               ['outcome', messages.drawerOutcome, outcomeOptions, selectedOutcome],
-              ['product_type', messages.drawerProductType, productTypeOptions, selectedProductType],
             ].map(([key, label, options, selectedValue]) => (
               <div key={key} className="ai-drawer__field">
                 <span className="ai-drawer__label">{formatMessage(label)}</span>
@@ -445,6 +451,18 @@ const ExtractedTrainingDrawer = ({
                 />
               </div>
             ))}
+
+            <div className="ai-drawer__field">
+              <span className="ai-drawer__label">{formatMessage(messages.drawerProductType)}</span>
+              <MultiSelectInput
+                options={productTypeOptions}
+                selectedValues={selectedProductTypes}
+                onChange={(values) => setField('product_types', values)}
+                searchPlaceholder={dropdownSearchPlaceholder}
+                noOptionsText={dropdownNoOptions}
+                disabled={isSaving}
+              />
+            </div>
 
             <div className="ai-drawer__field">
               <span className="ai-drawer__label">{formatMessage(messages.drawerNraObjectives)}</span>

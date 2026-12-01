@@ -143,3 +143,16 @@
     width: 100%;
   }
 }
+
+.upload-training-ai-page__processing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .25rem;
+}
+
+.upload-training-ai-page__processing-meta {
+  font-size: .75rem;
+  color: #6B7280;
+  white-space: nowrap;
+}

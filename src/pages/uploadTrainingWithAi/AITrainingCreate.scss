@@ -302,6 +302,129 @@
     transition: width .25s ease;
   }
 
+  &__file-errors {
+    margin: .75rem 0 0;
+    padding: .75rem 1rem;
+    list-style: none;
+    border: 1px solid #FECACA;
+    border-radius: .5rem;
+    background: #FEF2F2;
+    color: #B91C1C;
+    font-size: .8125rem;
+    text-align: left;
+
+    li {
+      display: flex;
+      gap: .5rem;
+      align-items: baseline;
+    }
+
+    li + li {
+      margin-top: .375rem;
+    }
+  }
+
+  &__selection-summary {
+    margin: 0;
+    font-size: .75rem;
+    color: #6B7280;
+    text-align: right;
+  }
+
+  &__info {
+    margin-top: 1.25rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #E5E7EB;
+    border-radius: .75rem;
+    background: #F9FAFB;
+    text-align: left;
+  }
+
+  &__info-title {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 0 0 .5rem;
+    font-size: .9375rem;
+    font-weight: 600;
+    color: #1F2937;
+
+    svg {
+      color: #2A3B8F;
+    }
+  }
+
+  &__info-list {
+    margin: 0;
+    padding-left: 1.25rem;
+    font-size: .8125rem;
+    line-height: 1.5;
+    color: #374151;
+
+    li + li {
+      margin-top: .25rem;
+    }
+
+    &.is-bulleted {
+      list-style: disc;
+    }
+  }
+
+  &__info-note {
+    margin: .625rem 0 0;
+    font-size: .75rem;
+    color: #6B7280;
+  }
+
+  &__eta {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    margin: .5rem auto 0;
+    padding: .375rem .875rem;
+    border-radius: 999px;
+    background: #EEF1FB;
+    color: #2A3B8F;
+    font-size: .875rem;
+    font-weight: 600;
+  }
+
+  &__leave-notice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .75rem;
+    max-width: 40rem;
+    margin: 1rem auto 0;
+    padding: .875rem 1rem;
+    border: 1px solid #BBF7D0;
+    border-radius: .75rem;
+    background: #F0FDF4;
+    text-align: left;
+    font-size: .8125rem;
+    color: #166534;
+
+    > svg {
+      font-size: 1.125rem;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    @media (width <= 640px) {
+      grid-template-columns: auto minmax(0, 1fr);
+
+      button {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+
+  &__leave-title {
+    font-weight: 600;
+  }
+
   &__actions {
     margin-top: 1.5rem;
     display: flex;

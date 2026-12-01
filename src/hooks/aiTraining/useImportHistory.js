@@ -6,6 +6,10 @@ import messages from '../../pages/uploadTrainingWithAi/messages';
 
 export const importHistoryQueryKey = ({ page } = {}) => ['aiTraining', 'importHistory', page];
 
+// While an import is processing, refresh the list now and then so its progress/estimate stays
+// current (paused automatically while the browser tab is in the background).
+const PROCESSING_REFRESH_MS = 15000;
+
 /**
  * Uploaded documents history for Upload Training with AI landing page.
  */
@@ -16,6 +20,9 @@ const useImportHistory = ({ page = 1, enabled = true } = {}) => {
     queryKey: importHistoryQueryKey({ page }),
     enabled,
     placeholderData: keepPreviousData,
+    refetchInterval: (q) => (
+      (q.state.data?.items || []).some((row) => row.status === 'processing') ? PROCESSING_REFRESH_MS : false
+    ),
     queryFn: async () => {
       const result = await fetchImportHistory({
         formatMessage,

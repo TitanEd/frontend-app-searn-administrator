@@ -248,7 +248,7 @@ const messages = defineMessages({
   },
   dragDrop: {
     id: 'app.uploadTrainingWithAi.upload.dragDrop',
-    defaultMessage: 'Drag & drop your file here',
+    defaultMessage: 'Drag & drop your files here',
     description: 'Dropzone text',
   },
   orLabel: {
@@ -263,8 +263,8 @@ const messages = defineMessages({
   },
   supportedFormats: {
     id: 'app.uploadTrainingWithAi.upload.supported',
-    defaultMessage: 'Supported: PDF, DOCX, XLSX, CSV, TXT',
-    description: 'Supported formats',
+    defaultMessage: 'Supported: {formats} · Up to {maxFiles} files · {maxTotal} in total',
+    description: 'Supported formats and upload limits under the dropzone',
   },
   cancel: {
     id: 'app.uploadTrainingWithAi.cancel',
@@ -283,7 +283,7 @@ const messages = defineMessages({
   },
   processingKeepOpen: {
     id: 'app.uploadTrainingWithAi.processing.keepOpen',
-    defaultMessage: "Keep this page open — we'll take you to review automatically when it's done.",
+    defaultMessage: "If you stay on this page, we'll take you to the review screen automatically when it's done.",
     description: 'Processing hint',
   },
   processingFailedTitle: {
@@ -508,8 +508,8 @@ const messages = defineMessages({
   toastReanalyzeFailed: { id: 'app.uploadTrainingWithAi.toast.reanalyzeFailed', defaultMessage: 'AI re-analysis failed', description: 'Re-analysis error toast' },
   editedBadge: { id: 'app.uploadTrainingWithAi.review.editedBadge', defaultMessage: 'Edited', description: 'Edited status badge' },
   untitled: { id: 'app.uploadTrainingWithAi.review.untitled', defaultMessage: 'Untitled', description: 'Fallback training title' },
-  competenciesLabel: { id: 'app.uploadTrainingWithAi.review.competencies', defaultMessage: 'Mapped Competencies', description: 'Mapped competency section' },
-  activitiesLabel: { id: 'app.uploadTrainingWithAi.review.activities', defaultMessage: 'Mapped Activities', description: 'Mapped activity section' },
+  competenciesLabel: { id: 'app.uploadTrainingWithAi.review.competencies', defaultMessage: 'Proposed Competencies', description: 'AI-proposed competency section on the review card' },
+  activitiesLabel: { id: 'app.uploadTrainingWithAi.review.activities', defaultMessage: 'Proposed Activities', description: 'AI-proposed activity section on the review card' },
   fieldMode: { id: 'app.uploadTrainingWithAi.review.field.mode', defaultMessage: 'Mode', description: 'Training metadata field' },
   fieldLanguage: { id: 'app.uploadTrainingWithAi.review.field.language', defaultMessage: 'Language', description: 'Training metadata field' },
   fieldDomain: { id: 'app.uploadTrainingWithAi.review.field.domain', defaultMessage: 'Domain', description: 'Training metadata field' },
@@ -772,6 +772,16 @@ const messages = defineMessages({
     defaultMessage: '{score}%',
     description: 'Mapped competency or activity confidence score',
   },
+  chipScoreTitle: {
+    id: 'app.uploadTrainingWithAi.review.chipScoreTitle',
+    defaultMessage: 'AI confidence: {score}% match',
+    description: 'Tooltip of the confidence score on a proposed competency or activity',
+  },
+  toastMappingSaveFailed: {
+    id: 'app.uploadTrainingWithAi.review.toastMappingSaveFailed',
+    defaultMessage: 'Your selection could not be saved',
+    description: 'Toast title when saving a competency/activity selection fails',
+  },
   approving: {
     id: 'app.uploadTrainingWithAi.review.approving',
     defaultMessage: 'Approving...',
@@ -799,7 +809,7 @@ const messages = defineMessages({
   },
   mappedSection: {
     id: 'app.uploadTrainingWithAi.drawer.mappedSection',
-    defaultMessage: 'Mapped Competencies & Activities',
+    defaultMessage: 'Proposed Competencies & Activities',
     description: 'Edit section title',
   },
   basicSection: {
@@ -856,6 +866,166 @@ const messages = defineMessages({
     id: 'app.uploadTrainingWithAi.drawer.saveAndCreate',
     defaultMessage: 'Save & Create This Training',
     description: 'Edit save and create',
+  },
+  selectionSummary: {
+    id: 'app.uploadTrainingWithAi.upload.selectionSummary',
+    defaultMessage: '{count} of {maxFiles} files selected · {size} of {maxTotal}',
+    description: 'Selected files count and combined size against the limits',
+  },
+  fileErrorDuplicate: {
+    id: 'app.uploadTrainingWithAi.upload.fileError.duplicate',
+    defaultMessage: '"{name}" is already selected.',
+    description: 'File rejected: same file selected twice',
+  },
+  fileErrorType: {
+    id: 'app.uploadTrainingWithAi.upload.fileError.type',
+    defaultMessage: '"{name}" is not a supported format. Supported: {formats}.',
+    description: 'File rejected: unsupported extension',
+  },
+  fileErrorEmpty: {
+    id: 'app.uploadTrainingWithAi.upload.fileError.empty',
+    defaultMessage: '"{name}" is empty.',
+    description: 'File rejected: zero bytes',
+  },
+  fileErrorFileSize: {
+    id: 'app.uploadTrainingWithAi.upload.fileError.fileSize',
+    defaultMessage: '"{name}" is larger than {maxFile}.',
+    description: 'File rejected: single file too large',
+  },
+  fileErrorCount: {
+    id: 'app.uploadTrainingWithAi.upload.fileError.count',
+    defaultMessage: '"{name}" was not added: you can upload at most {maxFiles} files at a time.',
+    description: 'File rejected: too many files',
+  },
+  fileErrorTotalSize: {
+    id: 'app.uploadTrainingWithAi.upload.fileError.totalSize',
+    defaultMessage: '"{name}" was not added: the combined size of all files must not exceed {maxTotal}.',
+    description: 'File rejected: combined size too large',
+  },
+  fileInfoTitle: {
+    id: 'app.uploadTrainingWithAi.upload.fileInfo.title',
+    defaultMessage: 'What happens after you upload',
+    description: 'Heading of the explanation shown for document uploads',
+  },
+  fileInfoStepCheck: {
+    id: 'app.uploadTrainingWithAi.upload.fileInfo.check',
+    defaultMessage: 'Your files are checked (format, size and content: up to {maxFiles} files, {maxTotal} in total) and stored securely.',
+    description: 'Upload explanation step 1',
+  },
+  fileInfoStepExtract: {
+    id: 'app.uploadTrainingWithAi.upload.fileInfo.extract',
+    defaultMessage: 'AI reads every file and picks out each training: name, description, duration, mode, language, cost, target audience and registration details.',
+    description: 'Upload explanation step 2',
+  },
+  fileInfoStepMap: {
+    id: 'app.uploadTrainingWithAi.upload.fileInfo.map',
+    defaultMessage: 'Each training is matched to SEARN competencies and activities, with a confidence score for every match.',
+    description: 'Upload explanation step 3',
+  },
+  fileInfoStepReview: {
+    id: 'app.uploadTrainingWithAi.upload.fileInfo.review',
+    defaultMessage: 'You review and edit the results. Nothing is added to your training catalogue until you approve it.',
+    description: 'Upload explanation step 4',
+  },
+  fileInfoBackground: {
+    id: 'app.uploadTrainingWithAi.upload.fileInfo.background',
+    defaultMessage: 'Processing usually takes a few minutes and runs in the background. You will see the expected completion time, and you can leave the page and come back to it later.',
+    description: 'Upload explanation footnote',
+  },
+  urlInfoTitle: {
+    id: 'app.uploadTrainingWithAi.upload.urlInfo.title',
+    defaultMessage: 'How we read a shared link',
+    description: 'Heading of the explanation shown for shared URLs',
+  },
+  urlInfoFileLinks: {
+    id: 'app.uploadTrainingWithAi.upload.urlInfo.fileLinks',
+    defaultMessage: 'A link to a file (PDF, Word, Excel, CSV, or a public Google Docs, Sheets or Drive file) is downloaded and read like an uploaded document.',
+    description: 'URL explanation: direct file links',
+  },
+  urlInfoPages: {
+    id: 'app.uploadTrainingWithAi.upload.urlInfo.pages',
+    defaultMessage: 'For a web page, we read that page plus up to {extraPages} pages it links to directly, one level deep. Training-related links (courses, programmes, workshops, schedules) are read first.',
+    description: 'URL explanation: crawl depth and page limit',
+  },
+  urlInfoSubdomains: {
+    id: 'app.uploadTrainingWithAi.upload.urlInfo.subdomains',
+    defaultMessage: 'Only pages on the same website are read, including its subdomains. For example, from https://example.org/ we may read https://example.org/courses or https://learn.example.org/.',
+    description: 'URL explanation: same site and subdomains',
+  },
+  urlInfoExternal: {
+    id: 'app.uploadTrainingWithAi.upload.urlInfo.external',
+    defaultMessage: 'Links to other websites are never opened. For example, a link from https://example.org/ to https://www.another-store.com/ is ignored.',
+    description: 'URL explanation: external sites are not crawled',
+  },
+  urlInfoSkipped: {
+    id: 'app.uploadTrainingWithAi.upload.urlInfo.skipped',
+    defaultMessage: 'Files linked from the page (PDF, Word, Excel), login or shopping pages, and pages the site blocks for automated readers (robots.txt) are skipped. Upload those files directly instead.',
+    description: 'URL explanation: what is skipped',
+  },
+  urlInfoTip: {
+    id: 'app.uploadTrainingWithAi.upload.urlInfo.tip',
+    defaultMessage: 'Tip: share the page that lists your trainings (for example your course catalogue) for the best results. Only public pages can be read.',
+    description: 'URL explanation tip',
+  },
+  processingEta: {
+    id: 'app.uploadTrainingWithAi.processing.eta',
+    defaultMessage: 'About {duration} remaining · expected to finish around {time}',
+    description: 'Estimated time remaining for AI processing',
+  },
+  processingEtaEstimating: {
+    id: 'app.uploadTrainingWithAi.processing.etaEstimating',
+    defaultMessage: 'Estimating time remaining…',
+    description: 'Shown until the AI processing time can be estimated',
+  },
+  processingLeaveTitle: {
+    id: 'app.uploadTrainingWithAi.processing.leaveTitle',
+    defaultMessage: 'You can leave this page',
+    description: 'Title of the notice that processing continues in the background',
+  },
+  processingLeaveBody: {
+    id: 'app.uploadTrainingWithAi.processing.leaveBody',
+    defaultMessage: 'Processing continues in the background even if you close this page or sign out. Come back to Upload Training with AI at any time: select View progress to follow it, or Review Trainings once it is complete.',
+    description: 'Notice that processing continues in the background',
+  },
+  processingGoToHistory: {
+    id: 'app.uploadTrainingWithAi.processing.goToHistory',
+    defaultMessage: 'Go to upload history',
+    description: 'Button to leave the processing page for the history list',
+  },
+  durationSeconds: {
+    id: 'app.uploadTrainingWithAi.duration.seconds',
+    defaultMessage: '{count} seconds',
+    description: 'Duration under a minute',
+  },
+  durationMinutes: {
+    id: 'app.uploadTrainingWithAi.duration.minutes',
+    defaultMessage: '{count, plural, one {# minute} other {# minutes}}',
+    description: 'Duration in minutes',
+  },
+  durationHours: {
+    id: 'app.uploadTrainingWithAi.duration.hours',
+    defaultMessage: '{count, plural, one {# hour} other {# hours}}',
+    description: 'Duration in whole hours',
+  },
+  durationHoursMinutes: {
+    id: 'app.uploadTrainingWithAi.duration.hoursMinutes',
+    defaultMessage: '{hours} h {minutes} min',
+    description: 'Duration in hours and minutes',
+  },
+  viewProgress: {
+    id: 'app.uploadTrainingWithAi.history.viewProgress',
+    defaultMessage: 'View progress',
+    description: 'Action to open a job that is still processing',
+  },
+  historyProcessingEta: {
+    id: 'app.uploadTrainingWithAi.history.processingEta',
+    defaultMessage: '{progress}% · about {duration} left',
+    description: 'Progress of a processing job in the history list',
+  },
+  historyProcessingProgress: {
+    id: 'app.uploadTrainingWithAi.history.processingProgress',
+    defaultMessage: '{progress}% complete',
+    description: 'Progress of a processing job in the history list when no estimate yet',
   },
 });
 

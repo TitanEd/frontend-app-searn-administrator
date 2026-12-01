@@ -11,6 +11,7 @@ import {
   AI_TRAINING_REVIEW_PAGE_SIZE,
   AI_TRAINING_STATUS_OPTIONS,
   AI_TRAINING_UPLOAD,
+  AI_TRAINING_UPLOAD_CONFIG,
   aiTrainingChangeHistory,
   aiTrainingCreate,
   aiTrainingCreateJobStatus,
@@ -25,6 +26,7 @@ import {
 import { getApiBaseUrl, getHttpClient } from '../httpClient';
 import aiTrainingMessages from './aiTrainingMessages';
 import {
+  DEFAULT_UPLOAD_CONFIG,
   mapAiTrainingOptionsToDropdown,
   normalizeAiJobId,
   normalizeProcessingSteps,
@@ -44,6 +46,12 @@ const asString = (value, fallback = '') => (
   value == null ? fallback : String(value)
 );
 
+const asOptionalNumber = (value) => {
+  if (value == null || value === '') { return null; }
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : null;
+};
+
 const normalizeImportRow = (row) => {
   const item = asObject(row);
   const jobId = normalizeAiJobId(item.job_id || item.id);
@@ -59,6 +67,9 @@ const normalizeImportRow = (row) => {
     failed: asNumber(item.failed),
     status: asString(item.status, 'completed'),
     timeline: asArray(item.timeline),
+    progress: asOptionalNumber(item.progress),
+    estimated_seconds_remaining: asOptionalNumber(item.estimated_seconds_remaining),
+    estimated_completion_at: item.estimated_completion_at || null,
   };
 };
 
@@ -90,6 +101,9 @@ const normalizeStatus = (data, jobId) => {
     processed_records: asNumber(body.processed_records),
     error: body.error == null ? null : body.error,
     started_at: body.started_at || null,
+    elapsed_seconds: asOptionalNumber(body.elapsed_seconds),
+    estimated_seconds_remaining: asOptionalNumber(body.estimated_seconds_remaining),
+    estimated_completion_at: body.estimated_completion_at || null,
     steps,
   };
 };
@@ -117,6 +131,9 @@ const normalizeExtractedItem = (row) => {
     evaluation: item.evaluation,
     outcome: item.outcome,
     product_type: item.product_type,
+    product_types: asArray(item.product_types).length
+      ? asArray(item.product_types)
+      : [item.product_type].filter(Boolean),
     registration_by: normalizeOptionField(item.registration_by, 'url'),
     registration_value: asString(item.registration_value),
     nra_objectives: asArray(item.nra_objectives),
@@ -252,10 +269,38 @@ const isHttpUrl = (value) => {
 };
 
 /**
- * Upload a training document (file or URL) and start AI processing.
+ * Upload limits and shared-link crawl rules (server is the source of truth; defaults if unavailable).
+ */
+export const fetchUploadConfig = async ({ formatMessage }) => withNormalized(
+  await executeApiRequest({
+    request: () => getHttpClient().get(`${getApiBaseUrl()}${AI_TRAINING_UPLOAD_CONFIG}`),
+    formatMessage,
+    fallbackMessage: aiTrainingMessages.uploadConfigLoadError,
+  }),
+  (data) => {
+    const body = asObject(data);
+    const crawl = asObject(body.url_crawl);
+    const extensions = asArray(body.allowed_extensions)
+      .map((ext) => String(ext).toLowerCase().replace(/^\./, ''))
+      .filter(Boolean);
+    return {
+      allowedExtensions: extensions.length ? extensions : DEFAULT_UPLOAD_CONFIG.allowedExtensions,
+      maxFiles: asNumber(body.max_files, DEFAULT_UPLOAD_CONFIG.maxFiles) || DEFAULT_UPLOAD_CONFIG.maxFiles,
+      maxTotalBytes: asNumber(body.max_total_bytes, DEFAULT_UPLOAD_CONFIG.maxTotalBytes)
+        || DEFAULT_UPLOAD_CONFIG.maxTotalBytes,
+      maxFileBytes: asNumber(body.max_file_bytes, DEFAULT_UPLOAD_CONFIG.maxFileBytes)
+        || DEFAULT_UPLOAD_CONFIG.maxFileBytes,
+      crawlMaxPages: asNumber(crawl.max_pages, DEFAULT_UPLOAD_CONFIG.crawlMaxPages)
+        || DEFAULT_UPLOAD_CONFIG.crawlMaxPages,
+    };
+  },
+);
+
+/**
+ * Upload training documents (1..maxFiles files) or a URL and start AI processing.
  * @param {{
  *   formatMessage: Function,
- *   file?: File,
+ *   files?: File[],
  *   fileName?: string,
  *   sourceUrl?: string,
  *   trainingProviderId?: number|string,
@@ -264,7 +309,7 @@ const isHttpUrl = (value) => {
  */
 export const uploadTrainingDocument = async ({
   formatMessage,
-  file,
+  files = [],
   fileName,
   sourceUrl,
   trainingProviderId,
@@ -272,7 +317,8 @@ export const uploadTrainingDocument = async ({
 }) => {
   const url = hasDisplayValue(sourceUrl) ? String(sourceUrl).trim() : '';
   const usingUrl = Boolean(url);
-  if (!file && !usingUrl) {
+  const fileList = asArray(files).filter(Boolean);
+  if (fileList.length === 0 && !usingUrl) {
     return {
       ok: false,
       data: null,
@@ -289,18 +335,7 @@ export const uploadTrainingDocument = async ({
 
   const name = usingUrl
     ? url
-    : (fileName || file.name || 'document.pdf');
-  if (!usingUrl) {
-    const ext = name.split('.').pop()?.toLowerCase();
-    const allowed = ['pdf', 'docx', 'doc', 'xlsx', 'xls', 'csv', 'txt'];
-    if (ext && !allowed.includes(ext)) {
-      return {
-        ok: false,
-        data: null,
-        message: formatMessage(aiTrainingMessages.unsupportedFile),
-      };
-    }
-  }
+    : (fileName || fileList.map((item) => item.name).join(' + ') || 'document');
 
   return withNormalized(
     await executeApiRequest({
@@ -309,17 +344,16 @@ export const uploadTrainingDocument = async ({
         if (usingUrl) {
           body.append('source_type', 'url');
           body.append('document_url', url);
-          body.append('document_name', name);
         } else {
-          body.append('document_file', file);
           body.append('source_type', 'file');
-          body.append('document_name', name);
+          fileList.forEach((item) => body.append('document_files', item));
         }
+        body.append('document_name', name.slice(0, 255));
         if (trainingProviderId != null && trainingProviderId !== '') {
           body.append('training_provider_id', String(trainingProviderId));
         }
         if (typeof onProgress === 'function') {
-          onProgress(usingUrl ? 50 : 30);
+          onProgress(usingUrl ? 50 : 5);
         }
         return getHttpClient().post(`${getApiBaseUrl()}${AI_TRAINING_UPLOAD}`, body, {
           onUploadProgress: (event) => {

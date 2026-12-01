@@ -5,8 +5,11 @@ import {
   faCheck,
   faCheckCircle,
   faCircle,
+  faClock,
   faCloudUploadAlt,
+  faExclamationTriangle,
   faFileAlt,
+  faInfoCircle,
   faLink,
   faPencilAlt,
   faSpinner,
@@ -18,7 +21,11 @@ import {
   useEffect, useMemo, useRef, useState,
 } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { formatFileSize, normalizeAiJobId, optionSubmitValue } from '../../api/aiTraining/aiTrainingUtils';
+import {
+  formatFileSize,
+  mergeUploadSelection,
+  normalizeAiJobId,
+} from '../../api/aiTraining/aiTrainingUtils';
 import AIReviewList from '../../components/aiTraining/AIReviewList';
 import AIStepIndicator from '../../components/aiTraining/AIStepIndicator';
 import ExtractedTrainingDrawer from '../../components/aiTraining/ExtractedTrainingDrawer';
@@ -35,10 +42,13 @@ import useAiTrainingFilterOptions from '../../hooks/aiTraining/useAiTrainingFilt
 import useExtractedTrainings from '../../hooks/aiTraining/useExtractedTrainings';
 import useProcessingStatus from '../../hooks/aiTraining/useProcessingStatus';
 import useUpdateExtractedTraining from '../../hooks/aiTraining/useUpdateExtractedTraining';
+import useMappingToggle from '../../hooks/aiTraining/useMappingToggle';
+import useUploadConfig from '../../hooks/aiTraining/useUploadConfig';
 import useUploadTrainingDocument from '../../hooks/aiTraining/useUploadTrainingDocument';
 import { AI_TRAINING_REVIEW_PAGE_SIZE } from '../../api/endpoints';
 import { ADMIN_PATHS } from '../../utils/adminPaths';
 import { hasDisplayValue } from '../../utils/hasDisplayValue';
+import formatDuration from './formatDuration';
 import messages from './messages';
 import './AITrainingCreate.scss';
 
@@ -68,6 +78,23 @@ const isHttpUrl = (value) => {
   }
 };
 
+const FILE_ERROR_MESSAGES = {
+  duplicate: messages.fileErrorDuplicate,
+  type: messages.fileErrorType,
+  empty: messages.fileErrorEmpty,
+  fileSize: messages.fileErrorFileSize,
+  count: messages.fileErrorCount,
+  totalSize: messages.fileErrorTotalSize,
+};
+
+const formatClockTime = (iso) => {
+  if (!iso) { return ''; }
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
+
 const SparklesIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
@@ -93,6 +120,7 @@ const AITrainingCreate = () => {
     return isNewUploadFlow ? 'processing' : 'review';
   });
   const [files, setFiles] = useState([]);
+  const [fileErrors, setFileErrors] = useState([]);
   const [sourceMode, setSourceMode] = useState(SOURCE_FILE);
   const [sourceUrl, setSourceUrl] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -112,6 +140,7 @@ const AITrainingCreate = () => {
   const [showCreateBanner, setShowCreateBanner] = useState(false);
 
   const { upload, isUploading } = useUploadTrainingDocument();
+  const { config: uploadConfig } = useUploadConfig({ enabled: phase === 'upload' });
   const {
     status,
     isLoading: statusLoading,
@@ -143,7 +172,7 @@ const AITrainingCreate = () => {
   });
   const pageSize = backendPageSize || PAGE_SIZE;
   const {
-    updateMappings, updateTraining, reanalyzeTraining, revertHistory, isUpdating,
+    updateTraining, reanalyzeTraining, revertHistory, isUpdating,
   } = useUpdateExtractedTraining({ jobId });
   const { create, isCreating } = useCreateTrainings({ jobId });
 
@@ -233,8 +262,22 @@ const AITrainingCreate = () => {
   };
 
   const addFiles = (list) => {
-    if (!list) { return; }
-    setFiles((prev) => [...prev, ...Array.from(list)]);
+    if (!list || list.length === 0) { return; }
+    const { files: next, errors } = mergeUploadSelection(files, list, uploadConfig);
+    setFiles(next);
+    setFileErrors(errors);
+  };
+
+  const removeFile = (fileIndex) => {
+    setFiles((prev) => prev.filter((_, idx) => idx !== fileIndex));
+    setFileErrors([]);
+  };
+
+  const totalSelectedBytes = files.reduce((sum, item) => sum + (item.size || 0), 0);
+  const uploadLimitValues = {
+    maxFiles: uploadConfig.maxFiles,
+    maxTotal: formatFileSize(uploadConfig.maxTotalBytes),
+    formats: uploadConfig.allowedExtensions.map((ext) => ext.toUpperCase()).join(', '),
   };
 
   const startUpload = async () => {
@@ -245,7 +288,7 @@ const AITrainingCreate = () => {
     } else if (files.length === 0) { return; }
     try {
       const data = await upload({
-        file: usingUrl ? undefined : files[0],
+        files: usingUrl ? [] : files,
         fileName: usingUrl ? trimmedUrl : files.map((item) => item.name).join(' + '),
         sourceUrl: usingUrl ? trimmedUrl : undefined,
         onProgress: setUploadPct,
@@ -288,23 +331,14 @@ const AITrainingCreate = () => {
     });
   };
 
-  const handleToggleMapping = async (training, kind, name) => {
-    const toggleValue = optionSubmitValue(name);
-    const current = (training[kind] || []).map(optionSubmitValue).filter(Boolean);
-    const alreadyOn = current.includes(toggleValue);
-    const next = alreadyOn
-      ? current.filter((item) => item !== toggleValue)
-      : [...current, toggleValue];
-    try {
-      await updateMappings({ trainingId: training.id, payload: { [kind]: next } });
-      await refetchResults();
-    } catch (err) {
-      showToast({
-        title: formatMessage(messages.toastLoadFailed),
-        description: hasDisplayValue(err?.message) ? err.message : formatMessage(messages.toastLoadFailed),
-      });
-    }
-  };
+  // Checkboxes flip instantly; the selection is saved in the background (see useMappingToggle).
+  const { toggleMapping: handleToggleMapping } = useMappingToggle({
+    jobId,
+    onError: (err) => showToast({
+      title: formatMessage(messages.toastMappingSaveFailed),
+      description: hasDisplayValue(err?.message) ? err.message : formatMessage(messages.toastLoadFailed),
+    }),
+  });
 
   const handleSaveSelected = async () => {
     if (selected.size === 0) { return; }
@@ -439,6 +473,7 @@ const AITrainingCreate = () => {
   const resetToUpload = () => {
     setPhase('upload');
     setFiles([]);
+    setFileErrors([]);
     setSourceMode(SOURCE_FILE);
     setSourceUrl('');
     setUploadPct(0);
@@ -500,6 +535,7 @@ const AITrainingCreate = () => {
                 onChange={() => {
                   setSourceMode(SOURCE_URL);
                   setFiles([]);
+                  setFileErrors([]);
                 }}
               />
               {formatMessage(messages.sourceShareUrl)}
@@ -521,8 +557,23 @@ const AITrainingCreate = () => {
               <button type="button" className="ai-training-create__outline-button" onClick={() => fileRef.current?.click()}>
                 {formatMessage(messages.browseFiles)}
               </button>
-              <input ref={fileRef} type="file" hidden multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt" onChange={(event) => addFiles(event.target.files)} aria-label={formatMessage(messages.browseFiles)} />
-              <p className="ai-training-create__drop-formats">{formatMessage(messages.supportedFormats)}</p>
+              <input
+                ref={fileRef}
+                type="file"
+                hidden
+                multiple
+                accept={uploadConfig.allowedExtensions.map((ext) => `.${ext}`).join(',')}
+                onChange={(event) => {
+                  addFiles(event.target.files);
+                  // Allow picking the same file again after removing it.
+                  // eslint-disable-next-line no-param-reassign
+                  event.target.value = '';
+                }}
+                aria-label={formatMessage(messages.browseFiles)}
+              />
+              <p className="ai-training-create__drop-formats">
+                {formatMessage(messages.supportedFormats, uploadLimitValues)}
+              </p>
             </div>
           ) : (
             <div className="ai-training-create__url-panel">
@@ -541,6 +592,22 @@ const AITrainingCreate = () => {
               />
             </div>
           )}
+          {sourceMode === SOURCE_FILE && fileErrors.length > 0 && (
+            <ul className="ai-training-create__file-errors" role="alert">
+              {fileErrors.map((error) => (
+                <li key={`${error.code}-${error.name}`}>
+                  <FontAwesomeIcon icon={faExclamationTriangle} aria-hidden />
+                  <span>
+                    {formatMessage(FILE_ERROR_MESSAGES[error.code], {
+                      name: error.name,
+                      ...uploadLimitValues,
+                      maxFile: formatFileSize(uploadConfig.maxFileBytes),
+                    })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           {sourceMode === SOURCE_FILE && files.length > 0 && (
             <div className="ai-training-create__file-list">
               {files.map((file, fileIndex) => (
@@ -558,7 +625,7 @@ const AITrainingCreate = () => {
                         })}
                       </p>
                     )}
-                    {isUploading && fileIndex === 0 && (
+                    {isUploading && (
                       <div className="ai-training-create__progress">
                         <div className="ai-training-create__progress-bar progress-shimmer" style={{ width: `${uploadPct}%` }} />
                       </div>
@@ -568,7 +635,7 @@ const AITrainingCreate = () => {
                     <button
                       type="button"
                       className="ai-training-create__icon-btn"
-                      onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== fileIndex))}
+                      onClick={() => removeFile(fileIndex)}
                       aria-label={formatMessage(messages.removeFile)}
                     >
                       <FontAwesomeIcon icon={faTimes} aria-hidden />
@@ -578,7 +645,49 @@ const AITrainingCreate = () => {
                   )}
                 </div>
               ))}
+              <p className="ai-training-create__selection-summary">
+                {formatMessage(messages.selectionSummary, {
+                  count: files.length,
+                  maxFiles: uploadConfig.maxFiles,
+                  size: formatFileSize(totalSelectedBytes),
+                  maxTotal: uploadLimitValues.maxTotal,
+                })}
+              </p>
             </div>
+          )}
+          {sourceMode === SOURCE_FILE ? (
+            <section className="ai-training-create__info" aria-labelledby="ai-upload-info-title">
+              <h3 id="ai-upload-info-title" className="ai-training-create__info-title">
+                <FontAwesomeIcon icon={faInfoCircle} aria-hidden />
+                <span>{formatMessage(messages.fileInfoTitle)}</span>
+              </h3>
+              <ol className="ai-training-create__info-list">
+                <li>{formatMessage(messages.fileInfoStepCheck, uploadLimitValues)}</li>
+                <li>{formatMessage(messages.fileInfoStepExtract)}</li>
+                <li>{formatMessage(messages.fileInfoStepMap)}</li>
+                <li>{formatMessage(messages.fileInfoStepReview)}</li>
+              </ol>
+              <p className="ai-training-create__info-note">{formatMessage(messages.fileInfoBackground)}</p>
+            </section>
+          ) : (
+            <section className="ai-training-create__info" aria-labelledby="ai-url-info-title">
+              <h3 id="ai-url-info-title" className="ai-training-create__info-title">
+                <FontAwesomeIcon icon={faInfoCircle} aria-hidden />
+                <span>{formatMessage(messages.urlInfoTitle)}</span>
+              </h3>
+              <ul className="ai-training-create__info-list is-bulleted">
+                <li>{formatMessage(messages.urlInfoFileLinks)}</li>
+                <li>
+                  {formatMessage(messages.urlInfoPages, {
+                    extraPages: Math.max(0, uploadConfig.crawlMaxPages - 1),
+                  })}
+                </li>
+                <li>{formatMessage(messages.urlInfoSubdomains)}</li>
+                <li>{formatMessage(messages.urlInfoExternal)}</li>
+                <li>{formatMessage(messages.urlInfoSkipped)}</li>
+              </ul>
+              <p className="ai-training-create__info-note">{formatMessage(messages.urlInfoTip)}</p>
+            </section>
           )}
           <div className="ai-training-create__actions">
             <button type="button" className="ai-training-create__outline-button" onClick={() => navigate(ADMIN_PATHS.uploadTrainingWithAi)}>{formatMessage(messages.cancel)}</button>
@@ -631,6 +740,31 @@ const AITrainingCreate = () => {
                   <SparklesIcon />
                 </div>
                 <h2 className="ai-training-create__heading">{formatMessage(messages.processingHeading)}</h2>
+                <p className="ai-training-create__eta" aria-live="polite">
+                  <FontAwesomeIcon icon={faClock} aria-hidden />
+                  <span>
+                    {status?.estimated_seconds_remaining != null
+                      ? formatMessage(messages.processingEta, {
+                        duration: formatDuration(formatMessage, status.estimated_seconds_remaining),
+                        time: formatClockTime(status.estimated_completion_at),
+                      })
+                      : formatMessage(messages.processingEtaEstimating)}
+                  </span>
+                </p>
+                <div className="ai-training-create__leave-notice">
+                  <FontAwesomeIcon icon={faInfoCircle} aria-hidden />
+                  <div>
+                    <p className="ai-training-create__leave-title">{formatMessage(messages.processingLeaveTitle)}</p>
+                    <p>{formatMessage(messages.processingLeaveBody)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="ai-training-create__outline-button"
+                    onClick={() => navigate(ADMIN_PATHS.uploadTrainingWithAi)}
+                  >
+                    {formatMessage(messages.processingGoToHistory)}
+                  </button>
+                </div>
                 <p className="ai-training-create__hint">{formatMessage(messages.processingKeepOpen)}</p>
                 {status && Number(status.total_records || 0) > 0 && (
                 <p className="ai-training-create__progress-text">
