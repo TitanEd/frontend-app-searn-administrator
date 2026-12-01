@@ -1,5 +1,6 @@
 /* eslint-disable react/prop-types */
 import { useMemo, useRef, useState } from 'react';
+import { getRichTextHtml } from '../../utils/richTextHtml';
 import './RichTextEditor.scss';
 
 const insertWrappedSelection = (input, openTag, closeTag = '') => {
@@ -112,7 +113,7 @@ const RichTextEditor = ({
         <div
           className="app-rich-text-editor__preview"
           // eslint-disable-next-line react/no-danger -- editor HTML preview
-          dangerouslySetInnerHTML={{ __html: value || '' }}
+          dangerouslySetInnerHTML={{ __html: getRichTextHtml(value || '') }}
         />
       )}
     </div>
