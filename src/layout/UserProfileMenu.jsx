@@ -2,12 +2,15 @@
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { faChevronDown, faSignOutAlt, faUserCircle } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback, useEffect, useRef, useState,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import UserAvatar from '../components/users/UserAvatar';
 import { signOutAndRedirectToLogin } from '../auth/signOut';
 import { useUserRole } from '../contexts/UserRoleContext';
 import { ADMIN_PATHS } from '../utils/adminPaths';
+import { hasDisplayValue } from '../utils/hasDisplayValue';
 import layoutMessages from './messages';
 import './UserProfileMenu.scss';
 
@@ -78,6 +81,9 @@ const UserProfileMenu = () => {
           imageUrl={userProfileImage}
           imgProps={{ referrerPolicy: 'no-referrer' }}
         />
+        {hasDisplayValue(userName) && (
+          <span className="user-profile-menu__name">{userName}</span>
+        )}
         <FontAwesomeIcon
           icon={faChevronDown}
           className={`user-profile-menu__chevron ${open ? 'is-open' : ''}`}

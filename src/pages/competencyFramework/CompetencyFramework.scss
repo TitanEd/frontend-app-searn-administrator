@@ -103,6 +103,7 @@
     font-size: .875rem;
     color: #505B95;
     line-height: 1.35;
+    /* stylelint-disable-next-line value-no-vendor-prefix -- line-clamp needs -webkit-box */
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -751,7 +752,7 @@
 
 /* Organizational + role-specific (competencies / activities): tablet / narrow widths only.
    Desktop (>= 1181px) keeps existing layout; mobile continues to use <=767px rules below. */
-@media (min-width: 768px) and (max-width: 1180px) {
+@media (width >= 768px) and (width <= 1180px) {
   .framework-builder {
     &__section-card--form {
       min-width: 0;
@@ -993,8 +994,7 @@
     }
 
     &__org-row-head {
-      flex-direction: column;
-      flex-wrap: nowrap;
+      flex-flow: column nowrap;
       align-items: stretch;
       row-gap: .625rem;
     }
@@ -1033,8 +1033,7 @@
 
     &__org-inline-actions {
       display: flex;
-      flex-direction: column;
-      flex-wrap: nowrap;
+      flex-flow: column nowrap;
       width: 100%;
       align-items: stretch;
       justify-content: flex-start;
