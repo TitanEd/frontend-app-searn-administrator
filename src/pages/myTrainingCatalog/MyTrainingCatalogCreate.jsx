@@ -61,7 +61,7 @@ const MyTrainingCatalogCreate = () => {
   const [approach, setApproach] = useState('');
   const [evaluation, setEvaluation] = useState('');
   const [outcome, setOutcome] = useState('');
-  const [productType, setProductType] = useState('');
+  const [productTypes, setProductTypes] = useState([]);
   const [nraObjectives, setNraObjectives] = useState([]);
   const [mappedCompetencies, setMappedCompetencies] = useState([]);
   const [mappedActivities, setMappedActivities] = useState([]);
@@ -110,7 +110,7 @@ const MyTrainingCatalogCreate = () => {
     setApproach(nextState.approach);
     setEvaluation(nextState.evaluation);
     setOutcome(nextState.outcome);
-    setProductType(nextState.productType);
+    setProductTypes(nextState.productTypes);
     setNraObjectives(nextState.nraObjectives);
     setMappedCompetencies(nextState.mappedCompetencies);
     setMappedActivities(nextState.mappedActivities);
@@ -148,7 +148,7 @@ const MyTrainingCatalogCreate = () => {
 
   const handleSubmit = async () => {
     if (!hasDisplayValue(name) || !hasDisplayValue(cost) || !hasDisplayValue(mode)
-      || !hasDisplayValue(approach) || !hasDisplayValue(evaluation) || !hasDisplayValue(productType)
+      || !hasDisplayValue(approach) || !hasDisplayValue(evaluation) || productTypes.length === 0
       || mappedActivities.length === 0) {
       showToast({
         title: formatMessage(messages.createValidationTitle),
@@ -167,7 +167,7 @@ const MyTrainingCatalogCreate = () => {
       approach,
       evaluation,
       outcome,
-      productType,
+      productTypes,
       nraObjectives,
       registrationBy,
       registrationValue,
@@ -317,7 +317,10 @@ const MyTrainingCatalogCreate = () => {
               value={approach}
               options={approachOptions}
               onChange={setApproach}
-              triggerLabel={approachOptions.find((o) => o.value === approach)?.label || formatMessage(messages.selectApproach)}
+              triggerLabel={
+                approachOptions.find((o) => o.value === approach)?.label
+                || formatMessage(messages.selectApproach)
+              }
               searchPlaceholder={dropdownSearchPlaceholder}
               noOptionsText={dropdownNoOptions}
             />
@@ -330,7 +333,10 @@ const MyTrainingCatalogCreate = () => {
               value={evaluation}
               options={evaluationOptions}
               onChange={setEvaluation}
-              triggerLabel={evaluationOptions.find((o) => o.value === evaluation)?.label || formatMessage(messages.selectEvaluation)}
+              triggerLabel={
+                evaluationOptions.find((o) => o.value === evaluation)?.label
+                || formatMessage(messages.selectEvaluation)
+              }
               searchPlaceholder={dropdownSearchPlaceholder}
               noOptionsText={dropdownNoOptions}
             />
@@ -340,7 +346,10 @@ const MyTrainingCatalogCreate = () => {
               value={outcome}
               options={outcomeOptions}
               onChange={setOutcome}
-              triggerLabel={outcomeOptions.find((o) => o.value === outcome)?.label || formatMessage(messages.selectOutcome)}
+              triggerLabel={
+                outcomeOptions.find((o) => o.value === outcome)?.label
+                || formatMessage(messages.selectOutcome)
+              }
               searchPlaceholder={dropdownSearchPlaceholder}
               noOptionsText={dropdownNoOptions}
             />
@@ -349,11 +358,10 @@ const MyTrainingCatalogCreate = () => {
               {formatMessage(messages.fieldProductType)}
               <span className="my-training-create__required">*</span>
             </span>
-            <SearchableDropdown
-              value={productType}
+            <MultiSelectInput
               options={productTypeOptions}
-              onChange={setProductType}
-              triggerLabel={productTypeOptions.find((o) => o.value === productType)?.label || formatMessage(messages.selectProductType)}
+              selectedValues={productTypes}
+              onChange={setProductTypes}
               searchPlaceholder={dropdownSearchPlaceholder}
               noOptionsText={dropdownNoOptions}
             />
